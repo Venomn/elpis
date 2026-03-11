@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Elpis",
+  "version": "1.0.0",
+  "description": "Chrome extension",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Elpis"
+  }
+}
