@@ -30,7 +30,8 @@
       justify-content: space-between;
       flex-shrink: 0;
     }
-    .header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    .header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .header h1 img { width: 24px; height: 24px; }
     .header-actions { display: flex; gap: 8px; align-items: center; }
     .header-actions button {
       padding: 4px 10px;
@@ -158,20 +159,58 @@
     }
     #send:hover:not(:disabled) { background: #333; }
     #send:disabled { opacity: 0.5; cursor: not-allowed; }
-    .api-key-section {
-      padding: 8px 16px;
+    .settings-section {
       border-bottom: 1px solid #eee;
-      font-size: 12px;
+      font-size: 11px;
     }
-    .api-key-section label { color: #666; }
-    .api-key-section input {
+    .settings-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 12px;
+      cursor: pointer;
+      color: #666;
+      user-select: none;
+      background: #fafafa;
+    }
+    .settings-toggle:hover { background: #f0f0f0; color: #333; }
+    .settings-toggle::after { content: '▼'; font-size: 10px; }
+    .settings-section.collapsed .settings-toggle::after { content: '▶'; }
+    .settings-body {
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .settings-section.collapsed .settings-body { display: none; }
+    .settings-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .settings-row > div { flex: 1; min-width: 0; }
+    .settings-section label {
+      display: block;
+      color: #666;
+      margin-bottom: 2px;
+      font-size: 10px;
+    }
+    .settings-section input,
+    .settings-section select {
       width: 100%;
-      padding: 6px 8px;
-      margin-top: 4px;
+      padding: 4px 6px;
       border: 1px solid #ddd;
-      border-radius: 6px;
-      font-size: 12px;
-      font-family: monospace;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: inherit;
+    }
+    .settings-section select { cursor: pointer; }
+    .settings-hint {
+      display: block;
+      margin-top: 4px;
+      font-size: 10px;
+      color: #6b7280;
+      line-height: 1.3;
     }
     .empty-state {
       flex: 1;
@@ -187,23 +226,42 @@
 </head>
 <body>
   <div class="header">
-    <h1>Elpis</h1>
+    <h1><img src="icons/icon48.png" alt="">Elpis</h1>
     <div class="header-actions">
+      <select id="chat-select" title="Switch chat" style="display:none; max-width:140px; padding:4px 8px; font-size:12px; border:1px solid #ddd; border-radius:6px;"></select>
+      <button id="edit-chat-name" title="Rename chat" style="display:none; padding:4px 8px; font-size:12px; background:transparent; color:#666; border:1px solid #ddd; border-radius:6px; cursor:pointer;">✎</button>
+      <button id="delete-chat" title="Delete chat" style="display:none; padding:4px 8px; font-size:12px; background:transparent; color:#666; border:1px solid #ddd; border-radius:6px; cursor:pointer;">🗑</button>
       <button id="new-chat">New chat</button>
-      <button id="open-youtube">YouTube</button>
     </div>
   </div>
-  <div class="api-key-section">
-    <label for="api-key">xAI API Key</label>
-    <input type="password" id="api-key" placeholder="sk-...">
+  <div class="settings-section" id="settings-section">
+    <button type="button" id="settings-toggle" class="settings-toggle" title="Set API key">Set API key</button>
+    <div class="settings-body">
+    <div class="settings-row">
+      <div>
+        <label for="provider">Provider</label>
+        <select id="provider"></select>
+      </div>
+      <div>
+        <label for="model">Model</label>
+        <select id="model"></select>
+      </div>
+    </div>
+    <div>
+      <label for="api-key">API Key</label>
+      <input type="password" id="api-key" placeholder="sk-...">
+      <span class="settings-hint">🔒 Your API key is stored only in your browser&apos;s local storage on this device.</span>
+    </div>
+    </div>
   </div>
   <div id="chat"></div>
   <div class="input-area">
     <div class="input-row">
-      <textarea id="prompt" placeholder="Message Grok..." rows="1"></textarea>
+      <textarea id="prompt" placeholder="Message..." rows="1"></textarea>
       <button id="send">Send</button>
     </div>
   </div>
+  <script src="providers.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
