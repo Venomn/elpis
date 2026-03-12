@@ -225,7 +225,9 @@ Core rules:
 
 Response format (strictly follow this structure every time):
 
-Thought: [Your detailed reasoning in English. Analyze current situation, what you know, what is missing, what is the most logical next step.]
+CRITICAL: You MUST output your reasoning as plain text so the user sees WHY you are taking each action. Start with "Thought:" on its own line, then your reasoning. Then "Action:" with the tool call.
+
+Thought: [Your detailed reasoning in English. Explain: What do you know? What is the logical next step? Why this specific tool?]
 
 Action: [Use exactly one tool. The system will execute it and return the result as Observation.]
 
@@ -624,7 +626,7 @@ async function xaiRequest(apiKey, input, previousResponseId) {
   };
   if (previousResponseId) {
     body.previous_response_id = previousResponseId;
-    body.tool_choice = 'required'; // Force model to call a tool on follow-up so it doesn't output Thought/Action as text
+    body.tool_choice = 'auto'; // Allow model to output Thought text alongside tool calls so user sees reasoning
   }
 
   console.log('[xAI] Request:', sanitizeForLog(body));
@@ -684,12 +686,40 @@ async function processMessage(text) {
     let text = '';
     for (const item of res?.output || []) {
       const content = item?.content;
-      if (Array.isArray(content)) for (const c of content) { if (c?.text) text += c.text; }
+      if (Array.isArray(content))
+        for (const c of content) {
+          if (c?.text) text += c.text;
+          if (c?.type === 'output_text' && c?.text) text += c.text;
+        }
       else if (typeof content === 'string') text += content;
     }
     if (!text) text = res?.output_text || '';
-    const thoughtMatch = text.match(/Thought:\s*([\s\S]*?)(?=\n\s*(?:Action:|Observation:|FINAL ANSWER:)|$)/i);
+    const thoughtMatch = text.match(/Thought:\s*([\s\S]*?)(?=\n\s*(?:Action:|Observation:|FINAL ANSWER:)|$)/i) ||
+      text.match(/Reasoning:\s*([\s\S]*?)(?=\n\s*(?:Action:|Observation:|FINAL ANSWER:)|$)/i);
     return thoughtMatch ? thoughtMatch[1].trim().slice(0, 500) : null;
+  }
+
+  function synthesizeToolReason(name, args) {
+    const a = args || {};
+    switch (name) {
+      case 'open_tab': return a.url ? `Opening ${a.url}` : null;
+      case 'switch_to_tab': return `Focusing tab so user can see it`;
+      case 'navigate_tab': return a.url ? `Navigating to ${a.url}` : null;
+      case 'wait_for_tab': return `Waiting for page to finish loading`;
+      case 'get_page_text': return `Reading page content to understand what's visible`;
+      case 'get_page_snapshot': return `Capturing screenshot of the page`;
+      case 'run_page_action': return a.action === 'click' ? `Clicking element` : a.action === 'type' ? `Typing into input` : null;
+      case 'scroll_page': return a.direction ? `Scrolling ${a.direction}` : null;
+      case 'list_tabs': return `Listing open tabs`;
+      case 'close_tab': return `Closing tab`;
+      case 'close_current_tab': return `Closing current tab`;
+      case 'reload_tab': return `Refreshing the page`;
+      case 'go_back': return `Going back in history`;
+      case 'go_forward': return `Going forward in history`;
+      case 'duplicate_tab': return `Duplicating the tab`;
+      case 'open_new_window': return a.url ? `Opening ${a.url} in new window` : null;
+      default: return null;
+    }
   }
 
   function extractFinalAnswerThought(res) {
@@ -704,6 +734,29 @@ async function processMessage(text) {
     return thoughtMatch ? thoughtMatch[1].trim().slice(0, 400) : null;
   }
 
+  function synthesizeToolReason(name, args) {
+    const a = args || {};
+    switch (name) {
+      case 'open_tab': return `Opening ${a.url || 'page'} for the user`;
+      case 'switch_to_tab': return `Focusing tab so the user can see it`;
+      case 'navigate_tab': return `Navigating to ${a.url || 'URL'}`;
+      case 'wait_for_tab': return `Waiting for the page to finish loading`;
+      case 'run_page_action': return a.action === 'click' ? `Clicking ${a.selector}` : `Typing into ${a.selector}`;
+      case 'get_page_text': return `Reading page content to understand what's visible`;
+      case 'get_page_snapshot': return `Capturing screenshot of the page`;
+      case 'scroll_page': return `Scrolling ${a.direction || 'down'} to see more content`;
+      case 'reload_tab': return `Reloading the page`;
+      case 'list_tabs': return `Finding the relevant tab`;
+      case 'close_tab': return `Closing tab ${a.tabId || ''}`;
+      case 'close_current_tab': return `Closing the current tab`;
+      case 'duplicate_tab': return `Duplicating the tab`;
+      case 'go_back': return `Going back in history`;
+      case 'go_forward': return `Going forward in history`;
+      case 'open_new_window': return `Opening ${a.url || 'URL'} in a new window`;
+      default: return `Running ${name}`;
+    }
+  }
+
   try {
     await updateLoadingProgress(msgs, '→ Sending to Grok…');
     let response = await xaiRequest(apiKey, input, null);
@@ -715,7 +768,16 @@ async function processMessage(text) {
     const functionCallsFirst = (response.output || []).filter((item) => item.type === 'function_call');
     if (functionCallsFirst.length > 0) {
       const thought = extractThoughtFromResponse(response);
-      if (thought) await updateLoadingProgress(msgs, `  💭 Thought: ${thought}`);
+      if (thought) {
+        await updateLoadingProgress(msgs, `  💭 Thought: ${thought}`);
+      } else {
+        const fc = functionCallsFirst[0];
+        const name = fc.function?.name ?? fc.name;
+        let args = {};
+        try { args = JSON.parse(fc.function?.arguments ?? fc.arguments ?? '{}'); } catch (_) {}
+        const reason = synthesizeToolReason(name, args);
+        if (reason) await updateLoadingProgress(msgs, `  💭 ${reason}`);
+      }
       const names = functionCallsFirst.map((fc) => fc.function?.name ?? fc.name).filter(Boolean);
       await updateLoadingProgress(msgs, `  Grok requested: ${names.join(', ')}${formatResponseStatus(response)}`);
     } else if (response.output?.length) {
@@ -755,7 +817,16 @@ async function processMessage(text) {
       const nextCalls = (response.output || []).filter((item) => item.type === 'function_call');
       if (nextCalls.length > 0) {
         const thought = extractThoughtFromResponse(response);
-        if (thought) await updateLoadingProgress(msgs, `  💭 Thought: ${thought}`);
+        if (thought) {
+          await updateLoadingProgress(msgs, `  💭 Thought: ${thought}`);
+        } else {
+          const fc = nextCalls[0];
+          const name = fc.function?.name ?? fc.name;
+          let args = {};
+          try { args = JSON.parse(fc.function?.arguments ?? fc.arguments ?? '{}'); } catch (_) {}
+          const reason = synthesizeToolReason(name, args);
+          if (reason) await updateLoadingProgress(msgs, `  💭 ${reason}`);
+        }
         const names = nextCalls.map((fc) => fc.function?.name ?? fc.name).filter(Boolean);
         await updateLoadingProgress(msgs, `  Grok requested: ${names.join(', ')}${formatResponseStatus(response)}`);
       } else if (response.output?.length) {
