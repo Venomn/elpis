@@ -1,40 +1,40 @@
-# Elpis Chrome Extension
+# Elpis
 
-Chrome extension that communicates with the xAI Grok language model. You can ask Grok to control your browser in natural language—e.g. "open youtube" or "go to google.com"—and it will use browser tools to do it.
+Chrome extension that uses AI to control your browser via natural language. Ask models like Grok, GPT, Claude, or Gemini to open sites, navigate, click, type, and more—e.g. "open youtube", "search for cheap flights to Paris", or "go to google.com".
 
-## Browser control
+## Features
 
-Grok can perform these actions via function calling:
+- **Multiple AI providers** – OpenAI (GPT), Anthropic (Claude), Google (Gemini), xAI (Grok)
+- **Multi-chat** – Keep multiple conversations; switch, rename, or delete sessions
+- **Background processing** – Tasks run in the background; close the popup and reopen anytime to see updates
+- **Rich tool set** – Tabs, navigation, page interaction, screenshots, and more
 
-- **Open a tab** – "open youtube", "take me to reddit"
-- **Switch to tab** – focus a tab by ID (from a previous open_tab)
-- **Navigate tab** – go to a URL, optionally in a specific tab
-- **Run page actions** – click elements or type text in a page (e.g. search boxes, buttons)
-- **Wait for tab** – wait for a page to finish loading before interacting
-- **Close tab** – close the current tab
+## Browser tools
 
-### Multi-step workflows
+The AI can perform these actions via function calling:
 
-Example: *"Open YouTube, search for piano tutorials, and click the first result"*
-
-1. `open_tab` → get tabId
-2. `wait_for_tab` → wait for the page to load
-3. `switch_to_tab` → focus the tab (optional)
-4. `navigate_tab` to `youtube.com/results?search_query=...` for search
-5. `wait_for_tab` → wait for results
-6. `run_page_action` with `click` and a selector for the first result
-
-**Note:** Reload the extension after adding `host_permissions` – Chrome may ask to approve new permissions.
-
-### Background processing
-
-All API calls and tool execution run in a **background service worker**. You can close the popup immediately after sending a message—tasks continue in the background. Reopen the popup anytime to see the updated conversation.
+| Tool | Description |
+|------|-------------|
+| `open_tab` | Open a new tab with a URL |
+| `switch_to_tab` | Focus a tab by ID |
+| `navigate_tab` | Navigate a tab to a URL |
+| `wait_for_tab` | Wait for a page to finish loading |
+| `run_page_action` | Click elements or type text (selector + action) |
+| `get_page_text` | Extract visible text from a page |
+| `get_page_snapshot` | Capture a screenshot of the tab |
+| `scroll_page` | Scroll up or down |
+| `list_tabs` | List open tabs with IDs and URLs |
+| `close_tab` / `close_current_tab` | Close tabs |
+| `reload_tab` | Refresh a tab |
+| `go_back` / `go_forward` | Navigate history |
+| `duplicate_tab` | Duplicate a tab |
+| `open_new_window` | Open URL in a new window |
 
 ## Setup
 
-1. Create an account at [accounts.x.ai](https://accounts.x.ai) and add credits.
-2. Generate an API key at [console.x.ai](https://console.x.ai/team/default/api-keys).
-3. Enter the API key in the extension popup (it’s stored locally).
+1. **Choose a provider** – xAI (Grok), OpenAI, Anthropic, or Google Gemini.
+2. **Get an API key** – From the provider's console (e.g. [console.x.ai](https://console.x.ai), [platform.openai.com](https://platform.openai.com)).
+3. **Enter the key** – Click "Set API key" in the popup. Keys are stored only in your browser's local storage on this device.
 
 ## Load the extension
 
@@ -47,16 +47,23 @@ All API calls and tool execution run in a **background service worker**. You can
 
 ```
 elpis/
-├── manifest.json   # Extension config (Manifest V3)
-├── popup.html      # Popup UI
-├── popup.js        # Popup logic
+├── manifest.json     # Extension config (Manifest V3)
+├── background.js     # Service worker – message handling, orchestration
+├── providers.js      # Provider adapters (OpenAI, Anthropic, Gemini, xAI)
+├── tools.js          # Browser tool definitions and execution
+├── prompts.js        # System prompt for the agent
+├── storage.js        # Chat session storage and migration
+├── popup.html        # Popup UI
+├── popup.js          # Popup logic, chat rendering, settings
+├── icons/            # Extension icons (16, 48, 128px)
 └── README.md
 ```
 
-## Optional: add background scripts, content scripts, etc.
+## Example workflows
 
-Edit `manifest.json` to add:
+- *"Open YouTube, search for cooking tutorials, and click the first result"*
+- *"Find cheap flights to Tokyo for next month"*
+- *"Go to Gmail and draft an email"*
+- *"Compare laptops on Amazon under $500"*
 
-- **Background service worker**: `"background": { "service_worker": "background.js" }`
-- **Content scripts**: `"content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"] }]`
-- **Permissions**: `"permissions": ["storage", "tabs"]`
+The AI breaks tasks into steps, uses the tools, and reports progress. You can expand the "Steps" section on assistant messages to see details.
