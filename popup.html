@@ -3,16 +3,207 @@
 <head>
   <meta charset="utf-8">
   <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
     body {
-      width: 300px;
+      width: 380px;
+      height: 500px;
+      min-width: 320px;
+      min-height: 300px;
+      max-width: 800px;
+      max-height: 600px;
+      resize: both;
+      overflow: auto;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .header-actions button {
+      padding: 4px 10px;
+      font-size: 12px;
+      background: transparent;
+      color: #666;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .header-actions button:hover { background: #f5f5f5; }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
       padding: 16px;
-      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 90%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1a1a1a;
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: #f0f0f0;
+      color: #1a1a1a;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error {
+      align-self: stretch;
+      background: #fee;
+      color: #c00;
+      font-size: 13px;
+    }
+    .msg-action {
+      display: block;
+      font-size: 11px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    .msg.loading {
+      background: #e8f4fc;
+      border-left: 3px solid #1a73e8;
+    }
+    .msg-steps {
+      margin-top: 0;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .msg-steps-toggle {
+      display: block;
+      width: 100%;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: #666;
+      cursor: pointer;
+      user-select: none;
+      text-align: left;
+    }
+    .msg-steps-toggle:hover { color: #1a1a1a; }
+    .msg-steps-toggle::before {
+      content: '▶ ';
+      font-size: 10px;
+    }
+    .msg-steps.expanded .msg-steps-toggle::before { content: '▼ '; }
+    .msg-steps-content {
+      display: none;
+      margin-top: 6px;
+      padding: 8px;
+      background: rgba(0,0,0,.06);
+      border-radius: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg-steps.expanded .msg-steps-content { display: block; }
+    .input-area {
+      padding: 12px 16px;
+      border-top: 1px solid #eee;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    #prompt {
+      flex: 1;
+      min-height: 40px;
+      max-height: 100px;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+    }
+    #prompt:focus { outline: none; border-color: #1a1a1a; }
+    #send {
+      padding: 10px 16px;
+      background: #1a1a1a;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    #send:hover:not(:disabled) { background: #333; }
+    #send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .api-key-section {
+      padding: 8px 16px;
+      border-bottom: 1px solid #eee;
+      font-size: 12px;
+    }
+    .api-key-section label { color: #666; }
+    .api-key-section input {
+      width: 100%;
+      padding: 6px 8px;
+      margin-top: 4px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: monospace;
+    }
+    .empty-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #999;
+      font-size: 14px;
+      text-align: center;
+      padding: 24px;
     }
   </style>
 </head>
 <body>
-  <h1>Elpis</h1>
-  <p>Extension loaded.</p>
+  <div class="header">
+    <h1>Elpis</h1>
+    <div class="header-actions">
+      <button id="new-chat">New chat</button>
+      <button id="open-youtube">YouTube</button>
+    </div>
+  </div>
+  <div class="api-key-section">
+    <label for="api-key">xAI API Key</label>
+    <input type="password" id="api-key" placeholder="sk-...">
+  </div>
+  <div id="chat"></div>
+  <div class="input-area">
+    <div class="input-row">
+      <textarea id="prompt" placeholder="Message Grok..." rows="1"></textarea>
+      <button id="send">Send</button>
+    </div>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

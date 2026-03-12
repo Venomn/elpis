@@ -3,6 +3,11 @@
   "name": "Elpis",
   "version": "1.0.0",
   "description": "Chrome extension",
+  "permissions": ["tabs", "storage", "scripting"],
+  "host_permissions": ["https://api.x.ai/*", "<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "Elpis"
